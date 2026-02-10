@@ -14,6 +14,9 @@
     form { margin-bottom: 16px; display:flex; gap: 8px; }
     input { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #ddd; }
     button { padding: 10px 14px; border-radius: 10px; border: 1px solid #ddd; background: white; }
+    .card-row { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .delete { border: 1px solid #ddd; background: white; border-radius: 8px; padding: 4px 8px; cursor: pointer; }
+    .delete:hover { background: #f1f1f1; }
   </style>
 </head>
 
@@ -23,7 +26,7 @@
   <form
     hx-post="{% url 'task_create' %}"
     hx-target="#planning-list"
-    hx-swap="afterbegin"
+    hx-swap="beforeend"
     onsubmit="setTimeout(() => this.reset(), 0)"
   >
     {% csrf_token %}
@@ -114,7 +117,10 @@
         const newCard = tmp.firstElementChild;
         
         const current = document.querySelector(`.card[data-task-id="${taskId}"]`);
-        if (current && newCard) current.replaceWith(newCard);
+        if (current && newCard) {
+          current.replaceWith(newCard);
+          if (window.htmx) window.htmx.process(newCard);
+        }
       });
     });
   </script>

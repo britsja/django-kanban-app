@@ -1,3 +1,20 @@
 <div class="card" draggable="true" data-task-id="{{ task.id }}">
-  {{ task.title }}
+  <div class="card-row">
+    <span class="title">{{ task.title }}</span>
+
+    <button
+      class="delete"
+      hx-post="{% url 'task_delete' task.id %}"
+      hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}'
+      hx-target="closest .card"
+      hx-swap="outerHTML"
+      hx-confirm="Delete this task?"
+      aria-label="Delete task"
+      title="Delete"
+      type="button"
+    >
+      ✕
+    </button>
+  </div>
 </div>
+
