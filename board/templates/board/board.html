@@ -1,0 +1,122 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Task Board</title>
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 24px; }
+    .wrap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .col { border: 1px solid #ddd; border-radius: 12px; padding: 12px; min-height: 300px; }
+    .col h2 { margin: 0 0 12px; font-size: 16px; }
+    .card { background: #f7f7f7; border: 1px solid #e2e2e2; border-radius: 10px; padding: 10px; margin: 8px 0; cursor: grab; }
+    .drop-target { outline: 2px dashed #999; outline-offset: 6px; }
+    form { margin-bottom: 16px; display:flex; gap: 8px; }
+    input { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #ddd; }
+    button { padding: 10px 14px; border-radius: 10px; border: 1px solid #ddd; background: white; }
+  </style>
+</head>
+
+<body>
+  <h1>Tasks</h1>
+
+  <form
+    hx-post="{% url 'task_create' %}"
+    hx-target="#planning-list"
+    hx-swap="afterbegin"
+    onsubmit="setTimeout(() => this.reset(), 0)"
+  >
+    {% csrf_token %}
+    <input name="title" placeholder="New task title…" required />
+    <button type="submit">Add</button>
+  </form>
+
+  <div class="wrap">
+    <div class="col" data-status="planning">
+      <h2>In Planning</h2>
+      <div id="planning-list" class="list">
+        {% for task in columns.planning %}
+          {% include "board/partials/task_card.html" with task=task %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col" data-status="progress">
+      <h2>In Progress</h2>
+      <div id="progress-list" class="list">
+        {% for task in columns.progress %}
+          {% include "board/partials/task_card.html" with task=task %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col" data-status="completed">
+      <h2>Completed</h2>
+      <div id="completed-list" class="list">
+        {% for task in columns.completed %}
+          {% include "board/partials/task_card.html" with task=task %}
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <script>    
+    function getCookie(name) {
+      const v = `; ${document.cookie}`;
+      const parts = v.split(`; ${name}=`);
+      if (parts.length === 2) return parts.pop().split(';').shift();
+    }
+    const csrftoken = getCookie('csrftoken');
+
+    let dragged = null;
+
+    document.addEventListener("dragstart", (e) => {
+      const card = e.target.closest(".card");
+      if (!card) return;
+      dragged = card;
+      e.dataTransfer.setData("text/plain", card.dataset.taskId);
+    });
+
+    document.querySelectorAll(".col").forEach(col => {
+      col.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        col.classList.add("drop-target");
+      });
+      col.addEventListener("dragleave", () => col.classList.remove("drop-target"));
+
+      col.addEventListener("drop", async (e) => {
+        e.preventDefault();
+        col.classList.remove("drop-target");
+
+        const taskId = e.dataTransfer.getData("text/plain");
+        const status = col.dataset.status;
+        
+        const list = col.querySelector(".list");
+        if (dragged && list) list.prepend(dragged);
+       
+        const resp = await fetch(`/tasks/${taskId}/move/`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            "X-CSRFToken": csrftoken
+          },
+          body: new URLSearchParams({ status })
+        });
+
+        if (!resp.ok) {
+          alert("Task move failed");
+          return;
+        }
+        
+        const html = await resp.text();
+        const tmp = document.createElement("div");
+        tmp.innerHTML = html.trim();
+        const newCard = tmp.firstElementChild;
+        
+        const current = document.querySelector(`.card[data-task-id="${taskId}"]`);
+        if (current && newCard) current.replaceWith(newCard);
+      });
+    });
+  </script>
+</body>
+</html>
